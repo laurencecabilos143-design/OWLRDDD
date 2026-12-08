@@ -20,12 +20,38 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Extract ZIP
+        run: |
+          mkdir extracted
+          ZIP=$(find . -maxdepth 1 -name "*.zip" | head -n 1)
+          if [ -z "$ZIP" ]; then
+            echo "No source ZIP found!"
+            exit 1
+          fi
+          unzip -q "$ZIP" -d extracted
+
+      - name: Locate project
+        run: |
+          BUILD=$(find extracted -name build.gradle -o -name build.gradle.kts | head -n 1)
+          if [ -z "$BUILD" ]; then
+            echo "build.gradle not found!"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$(dirname "$BUILD")" >> $GITHUB_ENV
+
       - name: Build with Gradle
-        run: chmod +x gradlew && ./gradlew build
+        run: |
+          cd "$PROJECT_DIR"
+          if [ -f gradlew ]; then
+            chmod +x gradlew
+            ./gradlew build
+          else
+            gradle build
+          fi
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: WorldModifier-JAR
-          path: build/libs/*.jar
-          
+          path: extracted/**/build/libs/*.jar
+          if-no-files-found: error
